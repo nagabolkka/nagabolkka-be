@@ -115,6 +115,10 @@ public class DailyQuest extends BaseEntity {
 
     private LocalDateTime completedAt;
 
+    // 루미 동행 통화를 스스로 끝낸 시각 (끊고 돌아가기 · 뒤로 가기 · 10분 종료) → 있으면 오늘은 다시 통화 X
+    // 위기 감지 · 연결 실패 · 도움 받기 · 착륙으로 끝난 통화는 기록하지 않음 (다시 걸 수 있음)
+    private LocalDateTime callEndedAt;
+
     // 자동 배정
     public static DailyQuest assign(User user, LocalDate questDate, Mission mission) {
         DailyQuest quest = new DailyQuest();
@@ -271,6 +275,17 @@ public class DailyQuest extends BaseEntity {
         status = QuestStatus.COMPLETED;
         splitDoneSteps = split ? doneSteps : 0; // 안 쪼갰으면 무시
         completedAt = now;
+    }
+
+    // 동행 통화 끝 : 처음 한 번만 기록 (여러 번 불러도 같은 결과)
+    public void endCall(LocalDateTime now) {
+        if (callEndedAt == null) {
+            callEndedAt = now;
+        }
+    }
+
+    public boolean isCallEnded() {
+        return callEndedAt != null;
     }
 
     // 끝난 퀘스트 = 완료 · 쉬기

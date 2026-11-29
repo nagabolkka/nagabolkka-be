@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 // 루미 동행 통화 : 오늘 퀘스트 정보로 AI 서버에 Realtime 임시 키 요청
 // 음성 · 대화는 브라우저 ↔ OpenAI 직접 (우리 서버 · DB 에 남지 않음)
@@ -40,6 +41,15 @@ public class QuestCallService {
                 .orElseThrow(() -> new CustomException(ErrorCode.CALL_UNAVAILABLE));
     }
 
+    // 통화 끝 기록 : 끊고 돌아가기 · 뒤로 가기 · 10분 종료 → 오늘은 다시 통화 X
+    // 오늘 퀘스트가 없거나 이미 끝났으면 기록할 것이 없으니 조용히 넘어감 (앱은 화면을 떠나는 중)
+    public void end(Long userId) {
+        transactionTemplate.executeWithoutResult(status ->
+                dailyQuestRepository.findToday(userId, LocalDate.now(clock))
+                        .filter(quest -> !quest.isDone())
+                        .ifPresent(quest -> quest.endCall(LocalDateTime.now(clock))));
+    }
+
     private LiveSessionRequest toRequest(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
@@ -50,6 +60,9 @@ public class QuestCallService {
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND)); // 오늘 퀘스트를 아직 안 받음
         if (quest.isDone()) {
             throw new CustomException(ErrorCode.QUEST_ALREADY_DONE);
+        }
+        if (quest.isCallEnded()) { // 오늘 통화를 스스로 끝냄 (위기 감지로 끊긴 통화는 다시 가능)
+            throw new CustomException(ErrorCode.CALL_ALREADY_USED);
         }
         // 루미가 미션에 맞게 돕도록 제목 · 설명 · 목적지 (기분 · 회고 등 마음 기록은 보내지 않음)
         return new LiveSessionRequest(user.getNickname(), quest.getTitle(),

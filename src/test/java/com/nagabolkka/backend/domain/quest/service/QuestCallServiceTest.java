@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
 
@@ -138,5 +139,44 @@ class QuestCallServiceTest {
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.ONBOARDING_REQUIRED);
         then(dailyQuestRepository).shouldHaveNoInteractions();
+    }
+
+    @Test
+    @DisplayName("오늘 통화를 스스로 끝냈으면 → 409 CALL_ALREADY_USED (AI 호출 안 함)")
+    void callAlreadyUsed() {
+        givenUser(true);
+        given(dailyQuestRepository.findToday(USER_ID, TODAY)).willReturn(Optional.of(quest));
+        given(quest.isDone()).willReturn(false);
+        given(quest.isCallEnded()).willReturn(true);
+
+        assertThatThrownBy(() -> service.start(USER_ID))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.CALL_ALREADY_USED);
+        then(aiClient).should(never()).liveSession(any());
+    }
+
+    @Test
+    @DisplayName("통화 끝 → 오늘 퀘스트에 끝낸 시각 기록")
+    void end() {
+        given(dailyQuestRepository.findToday(USER_ID, TODAY)).willReturn(Optional.of(quest));
+        given(quest.isDone()).willReturn(false);
+
+        service.end(USER_ID);
+
+        then(quest).should().endCall(LocalDateTime.of(2026, 11, 26, 10, 0));
+    }
+
+    @Test
+    @DisplayName("통화 끝 : 이미 끝난 퀘스트 · 오늘 퀘스트 없음 → 아무것도 안 함")
+    void endNothing() {
+        given(dailyQuestRepository.findToday(USER_ID, TODAY))
+                .willReturn(Optional.of(quest))
+                .willReturn(Optional.empty());
+        given(quest.isDone()).willReturn(true);
+
+        service.end(USER_ID); // 끝난 퀘스트
+        service.end(USER_ID); // 퀘스트 없음
+
+        then(quest).should(never()).endCall(any());
     }
 }
