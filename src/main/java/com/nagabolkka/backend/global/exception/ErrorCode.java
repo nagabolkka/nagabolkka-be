@@ -42,6 +42,7 @@ public enum ErrorCode {
     PRACTICE_SESSION_CLOSED(HttpStatus.CONFLICT, "이미 끝난 연습이에요"),
     NOTICE_ALREADY_PUSHED(HttpStatus.CONFLICT, "이미 알림을 보낸 공지예요"),
     CALL_UNAVAILABLE(HttpStatus.CONFLICT, "지금은 루미와 통화할 수 없어요"), // AI 서버 · OpenAI 실패 (앱은 혼자 비행으로)
+    CALL_ALREADY_USED(HttpStatus.CONFLICT, "오늘 루미와의 통화는 이미 마쳤어요"), // 통화를 스스로 끝낸 뒤 다시 걸기
 
     // 500
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "잠시 후 다시 시도해 주세요");
