@@ -82,6 +82,8 @@ public class FcmSender {
         return Message.builder()
                 .setToken(token)
                 .setWebpushConfig(WebpushConfig.builder()
+                        .putHeader("Urgency", "high") // 안드로이드 절전 상태에서도 바로 전달
+                        .putHeader("TTL", "86400")    // 폰이 꺼져 있어도 하루 동안 다시 시도
                         .setNotification(WebpushNotification.builder()
                                 .setTitle(m.title())
                                 .setBody(m.body())
